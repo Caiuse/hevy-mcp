@@ -10,6 +10,8 @@ A Model Context Protocol (MCP) server that provides access to workout data from 
 - **Workout Routines**: View and analyze planned workout routines
 - **Comprehensive Error Handling**: Clear error messages and robust API error handling
 - **Async Operations**: Built with async/await for efficient I/O operations
+- **Multiple Transport Modes**: Supports both stdio and HTTP/SSE (Server-Sent Events)
+- **Test Mode**: Built-in mock data mode for testing without a real API key
 
 ## Installation
 
@@ -74,6 +76,8 @@ This enables mock data mode, which returns realistic test data without making ac
 
 ### MCP Client Configuration
 
+#### Option 1: stdio Mode (Default)
+
 Add the server to your MCP client configuration (e.g., `.kiro/settings/mcp.json`):
 
 ```json
@@ -106,6 +110,34 @@ For local development:
   }
 }
 ```
+
+#### Option 2: HTTP/SSE Mode (Server)
+
+Start the HTTP server:
+
+```bash
+# Start with TEST_KEY (mock data)
+python start_http_server.py
+
+# Or with real API key
+export HEVY_API_KEY="your_api_key"
+python start_http_server.py --port 8000
+```
+
+Then configure your MCP client to connect to the HTTP endpoint:
+
+```json
+{
+  "mcpServers": {
+    "hevy-http": {
+      "url": "http://127.0.0.1:8000/sse",
+      "transport": "sse"
+    }
+  }
+}
+```
+
+See [HTTP_SERVER_GUIDE.md](HTTP_SERVER_GUIDE.md) for detailed HTTP server documentation.
 
 ## Available Tools
 

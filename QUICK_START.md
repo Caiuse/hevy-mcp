@@ -26,7 +26,9 @@ Get a real API key from https://hevyapp.com/api-key and set it:
 export HEVY_API_KEY="your_real_api_key_here"
 ```
 
-## 3. Configure MCP Client
+## 3. Choose Your Transport Mode
+
+### Option A: stdio Mode (Direct Connection)
 
 Add to your `.kiro/settings/mcp.json`:
 
@@ -39,6 +41,27 @@ Add to your `.kiro/settings/mcp.json`:
       "env": {
         "HEVY_API_KEY": "TEST_KEY"
       }
+    }
+  }
+}
+```
+
+### Option B: HTTP/SSE Mode (Server)
+
+Start the HTTP server:
+
+```bash
+python start_http_server.py
+```
+
+Then add to your `.kiro/settings/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "hevy-http": {
+      "url": "http://127.0.0.1:8000/sse",
+      "transport": "sse"
     }
   }
 }
