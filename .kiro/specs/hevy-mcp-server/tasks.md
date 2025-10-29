@@ -1,0 +1,205 @@
+# Implementation Plan
+
+- [x] 1. Set up project structure and dependencies
+  - Create Python package structure with src/hevy_mcp directory
+  - Create pyproject.toml with dependencies (fastmcp/mcp, httpx, pydantic, python-dotenv)
+  - Create .env.example file with required environment variables
+  - Create README.md with installation and usage instructions
+  - _Requirements: 8.1, 8.2, 8.3, 8.4_
+
+- [x] 2. Implement configuration management
+  - [x] 2.1 Create config.py with HevyConfig class
+    - Implement Pydantic model for configuration with api_key, api_base_url, request_timeout, log_level fields
+    - Implement from_env() class method to load from environment variables
+    - Add validation for required api_key field
+    - Set default values for optional configuration fields
+    - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
+  - [x] 2.2 Create errors.py with custom exception classes
+    - Define HevyMCPError base exception
+    - Define ConfigurationError for config validation failures
+    - Define HevyAPIError base exception for API errors
+    - Define AuthenticationError, RateLimitError, NotFoundError, NetworkError exceptions
+    - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 1.4_
+  - [x] 2.3 Write unit tests for configuration module
+    - Test successful configuration loading from environment
+    - Test validation error when api_key is missing
+    - Test default values for optional fields
+    - _Requirements: 8.1, 8.4, 8.5_
+
+- [x] 3. Implement data models
+  - [x] 3.1 Create models.py with Pydantic models
+    - Implement ExerciseTemplate model with id, title, type, primary_muscle_group, secondary_muscle_groups, is_custom fields
+    - Implement WorkoutSet model with index, type, weight_kg, reps, distance_meters, duration_seconds, rpe, custom_metric fields
+    - Implement WorkoutExercise model with index, title, notes, exercise_template_id, supersets_id, sets fields
+    - Implement Workout model with id, title, description, routine_id, start_time, end_time, updated_at, created_at, exercises fields
+    - Implement RoutineSet model with index, type, weight_kg, reps, rep_range, distance_meters, duration_seconds, rpe, custom_metric fields
+    - Implement RoutineExercise model with index, title, rest_seconds, notes, exercise_template_id, supersets_id, sets fields
+    - Implement Routine model with id, title, folder_id, updated_at, created_at, exercises fields
+    - Implement ExerciseHistoryEntry model with workout_id, workout_title, workout_start_time, workout_end_time, exercise_template_id, weight_kg, reps, distance_meters, duration_seconds, rpe, custom_metric, set_type fields
+    - _Requirements: 2.3, 2.4, 3.4, 4.3, 5.2_
+  - [ ]* 3.2 Write unit tests for data models
+    - Test model validation with valid data
+    - Test model validation with missing optional fields
+    - Test model validation with invalid data types
+    - _Requirements: 2.3, 2.4, 3.4, 4.3, 5.2_
+
+- [x] 4. Implement Hevy API client
+  - [x] 4.1 Create api_client.py with HevyAPIClient class
+    - Initialize httpx.AsyncClient with base URL https://api.hevyapp.com and timeout from config
+    - Implement _make_request() helper method that adds "api-key" header with API key (UUID format)
+    - Implement error handling in _make_request() to catch HTTP errors (400, 403, 404, 500) and raise appropriate exceptions
+    - Implement retry logic with exponential backoff for transient failures (5xx errors)
+    - _Requirements: 1.1, 1.3, 1.4, 7.1, 7.3, 7.4, 7.5_
+  - [x] 4.2 Implement workout-related API methods
+    - Implement get_workouts() method with page, page_size parameters (max pageSize: 10) calling /v1/workouts
+    - Implement get_workout_by_id() method with workout_id parameter calling /v1/workouts/{workoutId}
+    - Implement get_workout_count() method calling /v1/workouts/count
+    - Parse JSON responses and return dict data with page, page_count, and workouts/workout_count
+    - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5_
+  - [x] 4.3 Implement exercise template API methods
+    - Implement get_exercise_templates() method with page, page_size parameters (max pageSize: 100) calling /v1/exercise_templates
+    - Implement get_exercise_template_by_id() method with exercise_template_id parameter calling /v1/exercise_templates/{exerciseTemplateId}
+    - Handle 404 responses for not found exercise templates
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
+  - [x] 4.4 Implement exercise history API method
+    - Implement get_exercise_history() method with exercise_template_id, start_date, end_date parameters calling /v1/exercise_history/{exerciseTemplateId}
+    - Support optional ISO 8601 date filtering with start_date and end_date query parameters
+    - Handle 400 responses for invalid date formats
+    - _Requirements: 5.1, 5.2, 5.3, 5.4_
+  - [x] 4.5 Implement routine-related API methods
+    - Implement get_routines() method with page, page_size parameters (max pageSize: 10) calling /v1/routines
+    - Implement get_routine_by_id() method with routine_id parameter calling /v1/routines/{routineId}
+    - Parse JSON responses and return dict data with page, page_count, and routines/routine
+    - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
+  - [ ]* 4.6 Write unit tests for API client
+    - Mock HTTP responses using pytest-httpx
+    - Test successful API calls for each method
+    - Test authentication error handling (401 response)
+    - Test bad request handling (400 response)
+    - Test forbidden handling (403 response)
+    - Test not found handling (404 response)
+    - Test network error handling
+    - Test retry logic for 5xx errors
+    - _Requirements: 1.4, 2.5, 3.5, 7.1, 7.3, 7.4, 7.5_
+
+- [x] 5. Implement MCP tools
+  - [x] 5.1 Create server.py with MCP server initialization
+    - Import FastMCP and create mcp instance with server name "hevy-workout-data"
+    - Load configuration using HevyConfig.from_env()
+    - Initialize HevyAPIClient with configuration
+    - Set up logging with configured log level
+    - Add main block to run server with mcp.run()
+    - _Requirements: 6.1, 7.1, 8.1_
+  - [x] 5.2 Create tools.py and implement get_workout_history tool
+    - Define @mcp.tool() decorated async function with page, page_size parameters (default page=1, page_size=10, max 10)
+    - Add JSON schema for parameter validation
+    - Call api_client.get_workouts() with parameters
+    - Transform response data using Workout models
+    - Format response as user-friendly string with workout summaries and pagination info (page X of Y)
+    - Handle errors and return formatted error messages
+    - _Requirements: 2.1, 2.2, 2.3, 2.5, 6.1, 6.2, 6.3, 6.4, 6.5, 7.2_
+  - [x] 5.3 Implement get_workout_details tool
+    - Define @mcp.tool() decorated async function with workout_id parameter
+    - Add JSON schema requiring workout_id parameter
+    - Call api_client.get_workout_by_id() with workout_id
+    - Transform response using Workout model
+    - Format detailed workout information including all exercises, sets, reps, weight, and notes
+    - Handle NotFoundError for invalid workout IDs (404 response)
+    - _Requirements: 2.4, 6.1, 6.2, 6.3, 6.4, 6.5, 7.2_
+  - [x] 5.4 Implement get_workout_count tool
+    - Define @mcp.tool() decorated async function with no parameters
+    - Call api_client.get_workout_count()
+    - Return total workout count as formatted string
+    - Handle errors and return formatted error messages
+    - _Requirements: 2.1, 6.1, 6.5, 7.2_
+  - [x] 5.5 Implement get_exercise_templates tool
+    - Define @mcp.tool() decorated async function with page, page_size parameters (default page=1, page_size=100, max 100)
+    - Add JSON schema for parameter validation
+    - Call api_client.get_exercise_templates() with parameters
+    - Transform response using ExerciseTemplate models
+    - Format exercise template list with title, type, muscle groups, and pagination info
+    - Handle errors and return formatted error messages
+    - _Requirements: 3.1, 3.2, 3.4, 6.1, 6.2, 6.3, 6.5_
+  - [x] 5.6 Implement get_exercise_template_details tool
+    - Define @mcp.tool() decorated async function with exercise_template_id parameter
+    - Add JSON schema requiring exercise_template_id parameter
+    - Call api_client.get_exercise_template_by_id() with exercise_template_id
+    - Transform response using ExerciseTemplate model
+    - Format detailed exercise template information including all fields
+    - Handle NotFoundError for invalid exercise template IDs (404 response)
+    - _Requirements: 3.3, 3.5, 6.1, 6.2, 6.3, 6.4, 6.5_
+  - [x] 5.7 Implement get_exercise_history tool
+    - Define @mcp.tool() decorated async function with exercise_template_id, start_date, end_date parameters
+    - Add JSON schema requiring exercise_template_id and optional ISO 8601 date parameters
+    - Call api_client.get_exercise_history() with parameters
+    - Transform response using ExerciseHistoryEntry models
+    - Format exercise history with workout context, weights, reps, and dates
+    - Handle 400 errors for invalid date formats
+    - _Requirements: 5.1, 5.2, 5.3, 5.4, 6.1, 6.2, 6.3, 6.4, 6.5_
+  - [x] 5.8 Implement get_routines tool
+    - Define @mcp.tool() decorated async function with page, page_size parameters (default page=1, page_size=10, max 10)
+    - Add JSON schema for parameter validation
+    - Call api_client.get_routines() with parameters
+    - Transform response using Routine models
+    - Format routine list with names, exercise counts, and pagination info
+    - Handle empty routine list
+    - _Requirements: 4.1, 4.2, 4.5, 6.1, 6.2, 6.5_
+  - [x] 5.9 Implement get_routine_details tool
+    - Define @mcp.tool() decorated async function with routine_id parameter
+    - Add JSON schema requiring routine_id parameter
+    - Call api_client.get_routine_by_id() with routine_id
+    - Transform response using Routine model
+    - Format detailed routine information with exercises, sets, reps, rep_range, rest_seconds, and notes
+    - Handle NotFoundError for invalid routine IDs (404 response)
+    - _Requirements: 4.3, 4.4, 6.1, 6.2, 6.3, 6.4, 6.5_
+  - [ ]* 5.10 Write unit tests for MCP tools
+    - Mock API client responses for each tool
+    - Test successful tool execution with valid parameters
+    - Test parameter validation errors
+    - Test error handling for API errors (400, 403, 404)
+    - Test response formatting
+    - _Requirements: 6.3, 6.4, 6.5, 7.2_
+
+- [x] 6. Create documentation and packaging
+  - [x] 6.1 Write comprehensive README.md
+    - Add project description and features overview
+    - Document installation instructions (pip install, uvx)
+    - Document required environment variables (HEVY_API_KEY)
+    - Provide MCP configuration example for .kiro/settings/mcp.json
+    - Add usage examples for each tool
+    - Document how to obtain Hevy API key
+    - _Requirements: 1.1, 8.1_
+  - [x] 6.2 Configure pyproject.toml for packaging
+    - Set package metadata (name, version, description, author)
+    - Configure build system (hatchling or setuptools)
+    - Add entry point for uvx: hevy-mcp-server = hevy_mcp.server:main
+    - Specify Python version requirement (>=3.10)
+    - List all dependencies with version constraints
+    - _Requirements: 8.1_
+  - [x] 6.3 Create .env.example file
+    - Add HEVY_API_KEY with placeholder value
+    - Add optional configuration variables with default values
+    - Include comments explaining each variable
+    - _Requirements: 8.1, 8.4_
+
+- [x] 7. Integration and validation
+  - [x] 7.1 Test server startup and tool discovery
+    - Run server locally with test API key (UUID format)
+    - Verify all 8 tools are registered and discoverable
+    - Test configuration loading from environment with HEVY_API_KEY
+    - Verify logging output is correct
+    - _Requirements: 6.1, 7.1, 8.1_
+  - [x] 7.2 Test end-to-end tool execution
+    - Configure server in MCP client (Kiro) with api-key in env
+    - Execute each tool with various parameter combinations (pagination, date filters, IDs)
+    - Verify responses are correctly formatted with proper pagination info
+    - Test error scenarios (invalid API key, 400/403/404 responses, invalid parameters)
+    - Verify pageSize limits are enforced (10 for workouts/routines, 100 for exercise templates)
+    - _Requirements: 1.1, 1.3, 1.4, 2.1, 2.5, 3.1, 3.5, 4.1, 5.1, 6.5, 7.2_
+  - [x] 7.3 Verify error handling and logging
+    - Test with invalid API key to verify authentication error
+    - Test with invalid date formats to verify 400 error handling
+    - Test with non-existent IDs to verify 404 error handling
+    - Review logs to ensure appropriate log levels are used
+    - Verify error messages are user-friendly
+    - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
